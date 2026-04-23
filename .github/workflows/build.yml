@@ -47,7 +47,7 @@ jobs:
       - name: Build Windows amd64
         if: matrix.build_kind == 'windows-amd64'
         shell: cmd
-        run: g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
+        run: g++ -std=c++17 -O2 -Wall -Wextra -pedantic -static -static-libgcc -static-libstdc++ loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
