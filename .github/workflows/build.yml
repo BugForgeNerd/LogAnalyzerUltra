@@ -1,0 +1,42 @@
+name: Build C++ binaries
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            artifact_name: loganalyzer-ultra-linux
+            binary_name: loganalyzer-ultra
+          - os: windows-2022
+            artifact_name: loganalyzer-ultra-windows
+            binary_name: loganalyzer-ultra.exe
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Compiler prüfen (Linux)
+        if: runner.os == 'Linux'
+        run: g++ --version
+
+      - name: Compiler prüfen (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: g++ --version
+
+      - name: Build
+        run: make
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.binary_name }}
