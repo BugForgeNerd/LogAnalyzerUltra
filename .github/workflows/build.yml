@@ -1,82 +1,75 @@
-name: Build LogAnalyzer Ultra
+name: Build and Release
 
 on:
   push:
-    tags:
-      - 'v*'
+  pull_request:
+  release:
+    types: [published]
 
 permissions:
   contents: write
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
-
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - target_name: loganalyzer-ultra-linux-amd64
+          - os: ubuntu-24.04
+            target_name: loganalyzer-ultra-linux-amd64
             build_kind: linux-amd64
 
-          - target_name: loganalyzer-ultra-linux-arm64
+          - os: ubuntu-24.04
+            target_name: loganalyzer-ultra-linux-arm64
             build_kind: linux-arm64
 
-          - target_name: loganalyzer-ultra-linux-armhf
+          - os: ubuntu-24.04
+            target_name: loganalyzer-ultra-linux-armhf
             build_kind: linux-armhf
 
-          - target_name: loganalyzer-ultra-windows-amd64.exe
+          - os: windows-2022
+            target_name: loganalyzer-ultra-windows-amd64.exe
             build_kind: windows-amd64
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Basis Compiler installieren
-        run: sudo apt-get update && sudo apt-get install -y g++
-
       - name: ARM64 compiler installieren
         if: matrix.build_kind == 'linux-arm64'
-        run: sudo apt-get install -y g++-aarch64-linux-gnu
+        run: sudo apt-get update && sudo apt-get install -y g++-aarch64-linux-gnu
 
       - name: ARMHF compiler installieren
         if: matrix.build_kind == 'linux-armhf'
-        run: sudo apt-get install -y g++-arm-linux-gnueabihf
-
-      - name: Windows compiler installieren
-        if: matrix.build_kind == 'windows-amd64'
-        run: sudo apt-get install -y mingw-w64
+        run: sudo apt-get update && sudo apt-get install -y g++-arm-linux-gnueabihf
 
       - name: Build Linux amd64
         if: matrix.build_kind == 'linux-amd64'
-        run: |
-          g++ -std=c++17 -O2 -Wall -Wextra -pedantic \
-          loganalyzer_ultra.cpp cache_storage.cpp \
-          -o ${{ matrix.target_name }}
+        run: g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
 
       - name: Build Linux arm64
         if: matrix.build_kind == 'linux-arm64'
-        run: |
-          aarch64-linux-gnu-g++ -std=c++17 -O2 -Wall -Wextra -pedantic \
-          loganalyzer_ultra.cpp cache_storage.cpp \
-          -o ${{ matrix.target_name }}
+        run: aarch64-linux-gnu-g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
 
       - name: Build Linux armhf
         if: matrix.build_kind == 'linux-armhf'
-        run: |
-          arm-linux-gnueabihf-g++ -std=c++17 -O2 -Wall -Wextra -pedantic \
-          loganalyzer_ultra.cpp cache_storage.cpp \
-          -o ${{ matrix.target_name }}
+        run: arm-linux-gnueabihf-g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
 
       - name: Build Windows amd64
         if: matrix.build_kind == 'windows-amd64'
-        run: |
-          x86_64-w64-mingw32-g++ -std=c++17 -O2 -Wall -Wextra -pedantic \
-          loganalyzer_ultra.cpp cache_storage.cpp \
-          -o ${{ matrix.target_name }}
+        shell: cmd
+        run: g++ -std=c++17 -O2 -Wall -Wextra -pedantic -static -static-libgcc -static-libstdc++ loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
 
-      - name: Upload Release Assets
-        uses: softprops/action-gh-release@v2
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
         with:
-          files: ${{ matrix.target_name }}
+          name: ${{ matrix.target_name }}
+          path: ${{ matrix.target_name }}
+
+      - name: Upload asset to release
+        if: github.event_name == 'release'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: gh release upload "${{ github.event.release.tag_name }}" "${{ matrix.target_name }}" --clobber
