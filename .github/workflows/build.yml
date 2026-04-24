@@ -1,19 +1,15 @@
-name: Build and Release
+name: Build LogAnalyzer Ultra
 
 on:
   push:
-  pull_request:
-  release:
-    types: [published]
-
-permissions:
-  contents: write
+    tags:
+      - 'v*'
 
 jobs:
   build:
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
+
     strategy:
-      fail-fast: false
       matrix:
         include:
           - os: ubuntu-24.04
@@ -24,17 +20,31 @@ jobs:
             target_name: loganalyzer-ultra-linux-arm64
             build_kind: linux-arm64
 
-          - os: windows-2022
+          - os: ubuntu-24.04
+            target_name: loganalyzer-ultra-linux-armhf
+            build_kind: linux-armhf
+
+          - os: ubuntu-24.04
             target_name: loganalyzer-ultra-windows-amd64.exe
             build_kind: windows-amd64
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+
+      - name: Compiler installieren
+        run: sudo apt-get update && sudo apt-get install -y g++
 
       - name: ARM64 compiler installieren
         if: matrix.build_kind == 'linux-arm64'
-        run: sudo apt-get update && sudo apt-get install -y g++-aarch64-linux-gnu
+        run: sudo apt-get install -y g++-aarch64-linux-gnu
+
+      - name: ARMHF compiler installieren
+        if: matrix.build_kind == 'linux-armhf'
+        run: sudo apt-get install -y g++-arm-linux-gnueabihf
+
+      - name: Windows compiler installieren
+        if: matrix.build_kind == 'windows-amd64'
+        run: sudo apt-get install -y mingw-w64
 
       - name: Build Linux amd64
         if: matrix.build_kind == 'linux-amd64'
@@ -44,20 +54,17 @@ jobs:
         if: matrix.build_kind == 'linux-arm64'
         run: aarch64-linux-gnu-g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
 
+      - name: Build Linux armhf
+        if: matrix.build_kind == 'linux-armhf'
+        run: arm-linux-gnueabihf-g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
+
       - name: Build Windows amd64
         if: matrix.build_kind == 'windows-amd64'
-        shell: cmd
-        run: g++ -std=c++17 -O2 -Wall -Wextra -pedantic -static -static-libgcc -static-libstdc++ loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
+        run: x86_64-w64-mingw32-g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - name: Upload Release Asset
+        uses: softprops/action-gh-release@v2
         with:
-          name: ${{ matrix.target_name }}
-          path: ${{ matrix.target_name }}
-
-      - name: Upload asset to release
-        if: github.event_name == 'release'
+          files: ${{ matrix.target_name }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: gh release upload "${{ github.event.release.tag_name }}" "${{ matrix.target_name }}" --clobber
