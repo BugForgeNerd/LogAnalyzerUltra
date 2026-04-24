@@ -40,10 +40,6 @@ jobs:
         if: matrix.build_kind == 'linux-arm64'
         run: sudo apt-get update && sudo apt-get install -y g++-aarch64-linux-gnu
 
-      - name: ARMHF compiler installieren
-        if: matrix.build_kind == 'linux-armhf'
-        run: sudo apt-get update && sudo apt-get install -y g++-arm-linux-gnueabihf
-
       - name: Build Linux amd64
         if: matrix.build_kind == 'linux-amd64'
         run: g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
@@ -51,6 +47,10 @@ jobs:
       - name: Build Linux arm64
         if: matrix.build_kind == 'linux-arm64'
         run: aarch64-linux-gnu-g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
+
+      - name: ARMHF compiler installieren
+        if: matrix.build_kind == 'linux-armhf'
+        run: sudo apt-get update && sudo apt-get install -y g++-arm-linux-gnueabihf
 
       - name: Build Linux armhf
         if: matrix.build_kind == 'linux-armhf'
@@ -73,3 +73,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: gh release upload "${{ github.event.release.tag_name }}" "${{ matrix.target_name }}" --clobber
+
