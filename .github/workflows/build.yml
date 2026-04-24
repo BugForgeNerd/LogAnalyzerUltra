@@ -5,6 +5,9 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -12,26 +15,23 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: ubuntu-24.04
-            target_name: loganalyzer-ultra-linux-amd64
+          - target_name: loganalyzer-ultra-linux-amd64
             build_kind: linux-amd64
 
-          - os: ubuntu-24.04
-            target_name: loganalyzer-ultra-linux-arm64
+          - target_name: loganalyzer-ultra-linux-arm64
             build_kind: linux-arm64
 
-          - os: ubuntu-24.04
-            target_name: loganalyzer-ultra-linux-armhf
+          - target_name: loganalyzer-ultra-linux-armhf
             build_kind: linux-armhf
 
-          - os: ubuntu-24.04
-            target_name: loganalyzer-ultra-windows-amd64.exe
+          - target_name: loganalyzer-ultra-windows-amd64.exe
             build_kind: windows-amd64
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Compiler installieren
+      - name: Basis Compiler installieren
         run: sudo apt-get update && sudo apt-get install -y g++
 
       - name: ARM64 compiler installieren
@@ -48,21 +48,33 @@ jobs:
 
       - name: Build Linux amd64
         if: matrix.build_kind == 'linux-amd64'
-        run: g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -pedantic \
+          loganalyzer_ultra.cpp cache_storage.cpp \
+          -o ${{ matrix.target_name }}
 
       - name: Build Linux arm64
         if: matrix.build_kind == 'linux-arm64'
-        run: aarch64-linux-gnu-g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
+        run: |
+          aarch64-linux-gnu-g++ -std=c++17 -O2 -Wall -Wextra -pedantic \
+          loganalyzer_ultra.cpp cache_storage.cpp \
+          -o ${{ matrix.target_name }}
 
       - name: Build Linux armhf
         if: matrix.build_kind == 'linux-armhf'
-        run: arm-linux-gnueabihf-g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
+        run: |
+          arm-linux-gnueabihf-g++ -std=c++17 -O2 -Wall -Wextra -pedantic \
+          loganalyzer_ultra.cpp cache_storage.cpp \
+          -o ${{ matrix.target_name }}
 
       - name: Build Windows amd64
         if: matrix.build_kind == 'windows-amd64'
-        run: x86_64-w64-mingw32-g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
+        run: |
+          x86_64-w64-mingw32-g++ -std=c++17 -O2 -Wall -Wextra -pedantic \
+          loganalyzer_ultra.cpp cache_storage.cpp \
+          -o ${{ matrix.target_name }}
 
-      - name: Upload Release Asset
+      - name: Upload Release Assets
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ matrix.target_name }}
