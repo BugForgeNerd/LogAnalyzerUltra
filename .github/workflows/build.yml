@@ -42,11 +42,11 @@ jobs:
 
       - name: Build Linux amd64
         if: matrix.build_kind == 'linux-amd64'
-        run: g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
+        run: g++ -std=c++17 -O2 -Wall -Wextra -pedantic -static loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
 
       - name: Build Linux arm64
         if: matrix.build_kind == 'linux-arm64'
-        run: aarch64-linux-gnu-g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
+        run: aarch64-linux-gnu-g++ -std=c++17 -O2 -Wall -Wextra -pedantic -static loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
 
       - name: ARMHF compiler installieren
         if: matrix.build_kind == 'linux-armhf'
@@ -54,7 +54,28 @@ jobs:
 
       - name: Build Linux armhf
         if: matrix.build_kind == 'linux-armhf'
-        run: arm-linux-gnueabihf-g++ -std=c++17 -O2 -Wall -Wextra -pedantic loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
+        run: arm-linux-gnueabihf-g++ -std=c++17 -O2 -Wall -Wextra -pedantic -static loganalyzer_ultra.cpp cache_storage.cpp -o ${{ matrix.target_name }}
+
+      - name: Verify static Linux binary
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          file "${{ matrix.target_name }}"
+          readelf -h "${{ matrix.target_name }}"
+          readelf -d "${{ matrix.target_name }}"
+          readelf -l "${{ matrix.target_name }}"
+
+          if readelf -d "${{ matrix.target_name }}" | grep -q '(NEEDED)'; then
+            echo "ERROR: Dynamic library dependencies detected."
+            exit 1
+          fi
+
+          if readelf -l "${{ matrix.target_name }}" | grep -q 'INTERP'; then
+            echo "ERROR: Dynamic program interpreter detected."
+            exit 1
+          fi
+
+          echo "OK: Fully statically linked Linux binary."
 
       - name: Build Windows amd64
         if: matrix.build_kind == 'windows-amd64'
@@ -73,4 +94,3 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: gh release upload "${{ github.event.release.tag_name }}" "${{ matrix.target_name }}" --clobber
-
